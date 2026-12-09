@@ -1,0 +1,353 @@
+# Assignment 8: Dynamic Routing Deployment via Single-Area OSPFv2
+
+## 1. Aim
+
+To configure and deploy dynamic routing using Open Shortest Path First version 2 (OSPFv2) in a single area (Area 0) using Cisco Packet Tracer.
+
+## 2. Network Topology
+
+The topology consists of:
+
+- 2 PCs
+- 2 Cisco 2911 Routers
+- 3 IP networks
+- Single OSPF Area (Area 0)
+
+```text
+PC0 -------- Router2 -------- Router3 -------- PC1
+```
+
+## 3. IP Addressing Table
+
+| Device | Interface | IP Address | Subnet Mask |
+|---|---|---|---|
+| PC0 | FastEthernet0 | 192.168.1.2 | 255.255.255.0 |
+| Router2 | G0/0 | 192.168.1.1 | 255.255.255.0 |
+| Router2 | G0/1 | 10.0.0.1 | 255.255.255.252 |
+| Router3 | G0/1 | 10.0.0.2 | 255.255.255.252 |
+| Router3 | G0/0 | 192.168.2.1 | 255.255.255.0 |
+| PC1 | FastEthernet0 | 192.168.2.2 | 255.255.255.0 |
+
+### Default Gateway Configuration
+
+- PC0: `192.168.1.1`
+- PC1: `192.168.2.1`
+
+## 4. IP Address and Subnet Mask Selection
+
+Three different networks are used in this topology.
+
+| Network | Network Address | Subnet Mask | CIDR |
+|---|---|---|---|
+| PC0 LAN | 192.168.1.0 | 255.255.255.0 | /24 |
+| Router-to-Router | 10.0.0.0 | 255.255.255.252 | /30 |
+| PC1 LAN | 192.168.2.0 | 255.255.255.0 | /24 |
+
+### Reason for selecting these addresses
+
+1. `192.168.1.0/24` is used for the first LAN.
+2. `192.168.2.0/24` is used for the second LAN.
+3. `10.0.0.0/30` is used for communication between the two routers.
+
+A `/24` subnet provides 254 usable host addresses, while a `/30` subnet provides 2 usable host addresses.
+
+A `/30` subnet is suitable for a point-to-point connection between two routers because only two interface addresses are required.
+
+## 5. Configure PC0
+
+Navigate to:
+
+**PC0 → Desktop → IP Configuration → Static**
+
+Enter the following details:
+
+```text
+IP Address:       192.168.1.2
+Subnet Mask:      255.255.255.0
+Default Gateway:  192.168.1.1
+DNS Server:       Leave blank
+```
+
+## 6. Configure PC1
+
+Navigate to:
+
+**PC1 → Desktop → IP Configuration → Static**
+
+Enter the following details:
+
+```text
+IP Address:       192.168.2.2
+Subnet Mask:      255.255.255.0
+Default Gateway:  192.168.2.1
+DNS Server:       Leave blank
+```
+
+## 7. Configure Router2
+
+Open Router2 → CLI and execute the following commands:
+
+```cisco
+enable
+configure terminal
+
+hostname Router2
+
+interface gigabitEthernet 0/0
+ip address 192.168.1.1 255.255.255.0
+no shutdown
+exit
+
+interface gigabitEthernet 0/1
+ip address 10.0.0.1 255.255.255.252
+no shutdown
+exit
+
+router ospf 1
+network 192.168.1.0 0.0.0.255 area 0
+network 10.0.0.0 0.0.0.3 area 0
+exit
+
+end
+```
+
+### Save Router2 Configuration
+
+```cisco
+copy running-config startup-config
+```
+
+Press Enter when prompted for the destination filename.
+
+## 8. Configure Router3
+
+Open Router3 → CLI and execute the following commands:
+
+```cisco
+enable
+configure terminal
+
+hostname Router3
+
+interface gigabitEthernet 0/0
+ip address 192.168.2.1 255.255.255.0
+no shutdown
+exit
+
+interface gigabitEthernet 0/1
+ip address 10.0.0.2 255.255.255.252
+no shutdown
+exit
+
+router ospf 1
+network 192.168.2.0 0.0.0.255 area 0
+network 10.0.0.0 0.0.0.3 area 0
+exit
+
+end
+```
+
+### Save Router3 Configuration
+
+```cisco
+copy running-config startup-config
+```
+
+Press Enter when prompted for the destination filename.
+
+## 9. Verification Commands
+
+Execute the following commands on the routers to verify the configuration.
+
+| Command | Purpose |
+|---|---|
+| `show ip interface brief` | Displays interface IP addresses and status. |
+| `show ip route` | Displays the routing table. |
+| `show ip ospf neighbor` | Displays OSPF neighbor information. |
+| `show ip protocols` | Displays routing protocol information. |
+| `show running-config` | Displays the current router configuration. |
+| `show ip ospf interface brief` | Displays OSPF-enabled interfaces. |
+
+### 9.1 Verify OSPF Neighbor Relationship
+
+Execute on Router2:
+
+```cisco
+show ip ospf neighbor
+```
+
+Expected output (illustrative):
+
+```text
+Neighbor ID     Pri   State       Dead Time   Address
+192.168.2.1       1   FULL/BDR    00:00:30    10.0.0.2
+```
+
+The `FULL` state indicates that the OSPF neighbor relationship has been successfully established.
+
+### 9.2 Verify Routing Table
+
+Execute on Router2:
+
+```cisco
+show ip route
+```
+
+Expected OSPF route:
+
+```text
+O 192.168.2.0/24 [110/2] via 10.0.0.2
+```
+
+Execute on Router3:
+
+```cisco
+show ip route
+```
+
+Expected OSPF route:
+
+```text
+O 192.168.1.0/24 [110/2] via 10.0.0.1
+```
+
+The letter `O` indicates that the route has been learned dynamically through OSPF.
+
+## 10. Connectivity Testing
+
+Open PC0 → Desktop → Command Prompt.
+
+Execute:
+
+```bash
+ping 192.168.1.1
+ping 10.0.0.2
+ping 192.168.2.1
+ping 192.168.2.2
+```
+
+Open PC1 → Desktop → Command Prompt.
+
+Execute:
+
+```bash
+ping 192.168.2.1
+ping 10.0.0.1
+ping 192.168.1.1
+ping 192.168.1.2
+```
+
+### Important End-to-End Tests
+
+From PC0:
+
+```bash
+ping 192.168.2.2
+```
+
+From PC1:
+
+```bash
+ping 192.168.1.2
+```
+
+Successful replies indicate that both PCs can communicate through the routers using dynamically learned OSPF routes.
+
+Note: If the first ping request times out, execute the ping command again because ARP resolution may cause an initial delay.
+
+## 11. Theory
+
+### 11.1 What is Dynamic Routing?
+
+Dynamic routing is a routing technique in which routers automatically learn and exchange information about available networks using routing protocols.
+
+Unlike static routing, network administrators do not need to manually configure every destination route.
+
+### 11.2 What is OSPF?
+
+OSPF stands for Open Shortest Path First.
+
+It is a dynamic Interior Gateway Protocol (IGP) used to exchange routing information between routers within an autonomous system.
+
+OSPF uses the Shortest Path First (SPF) algorithm, also known as Dijkstra's algorithm, to calculate the best path to a destination.
+
+### 11.3 What is OSPFv2?
+
+OSPFv2 is the version of OSPF used for IPv4 networks.
+
+OSPFv2 allows routers to exchange IPv4 routing information and dynamically calculate the best available routes.
+
+### 11.4 What is Area 0?
+
+OSPF divides a large network into smaller logical sections called areas.
+
+Area 0 is known as the backbone area of OSPF.
+
+In this practical, both routers are configured in Area 0, making it a single-area OSPF deployment.
+
+### 11.5 What is an OSPF Process ID?
+
+The command:
+
+```cisco
+router ospf 1
+```
+
+starts an OSPF routing process.
+
+Here, `1` is the locally significant OSPF process ID. It does not have to match between routers.
+
+### 11.6 What is a Wildcard Mask?
+
+A wildcard mask is used in OSPF network statements to identify the interfaces that should participate in OSPF.
+
+It is the inverse of the subnet mask.
+
+Examples:
+
+| Subnet Mask | Wildcard Mask |
+|---|---|
+| 255.255.255.0 | 0.0.0.255 |
+| 255.255.255.252 | 0.0.0.3 |
+
+### 11.7 What is an OSPF Neighbor?
+
+An OSPF neighbor is another router with which an OSPF router establishes a relationship to exchange routing information.
+
+The `FULL` state indicates that the routers have successfully established a complete adjacency.
+
+### 11.8 What is Administrative Distance?
+
+Administrative Distance (AD) represents the trustworthiness of a routing source.
+
+OSPF has a default administrative distance of `110`.
+
+### 11.9 Advantages of OSPF
+
+1. Automatically discovers routes.
+2. Provides faster convergence than traditional RIP in many network scenarios.
+3. Supports large and complex networks through areas.
+4. Uses cost as its routing metric.
+5. Supports classless routing and VLSM.
+6. Provides loop-free shortest-path calculation.
+
+### 11.10 Difference Between OSPF and RIP
+
+| Feature | OSPF | RIP |
+|---|---|---|
+| Full Form | Open Shortest Path First | Routing Information Protocol |
+| Type | Link-State | Distance-Vector |
+| Algorithm | Dijkstra's SPF | Bellman-Ford based |
+| Metric | Cost | Hop Count |
+| Maximum Hops | No fixed hop-count limit | 15 |
+| Convergence | Generally faster | Generally slower |
+| Administrative Distance | 110 | 120 |
+| Protocol | OSPFv2 uses IP protocol 89 | RIP uses UDP port 520 |
+
+## 12. Conclusion
+
+Successfully configured and deployed dynamic routing using OSPFv2 in a single-area network (Area 0) using Cisco Packet Tracer.
+
+Configured IP addresses and subnet masks on routers and PCs, established OSPF neighbor relationships, verified dynamically learned routes, and tested end-to-end connectivity between the two PCs.
+
+The practical demonstrates how OSPF enables routers to automatically exchange routing information and select the best available path for communication between different networks.
